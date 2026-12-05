@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>正文编辑区</title>
+<style>
+html, body { background: #fff; }
+body {
+  margin: 0;
+  padding: 14px 15px 40px;
+  color: #333;
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  font-size: 15px;
+}
+#editor {
+  width: auto;
+  min-height: 520px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+  overflow-wrap: break-word;
+  line-height: 1.6;
+  font-size: 15px;
+}
+#editor p { margin: 0; }
+#editor [data-wb-deco] { user-select: none; -webkit-user-select: none; }
+#editor img { max-width: 100%; height: auto; cursor: pointer; }
+#editor h3 { font-size: 16px; margin: 20px 0 10px; }
+#editor a { color: #576b95; }
+/* 公众号会把指向公众号文章的链接渲染成「▤ 相关阅读 ｜ 标题」；这里只做显示层还原，不动正文内容。 */
+#editor a[href*="mp.weixin.qq.com"] {
+  color: #576B95;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(87, 107, 149, .45);
+}
+#editor a[href*="mp.weixin.qq.com"]::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 14px;
+  margin-right: 5px;
+  vertical-align: -3px;
+  background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAOCAIAAACU32q7AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAACNSURBVChTY3j04l1Y+dyA4plYUVj53Ccv3zNsOngpsGTW0Qt3saLAklmbD11m2HjgYkrz0v///6e1LNt08NJ/VJDctGTTwUtQRXtO3hB3rQgunY1P0f///zcfuvzu41d8ijYdvDRr3RFkhF1RzbTNyAi7IogBaG5HVwQxgIAiKpmELIEMoIqIihZiIhgAhAV1N1W5AmYAAAAASUVORK5CYII=") no-repeat left center;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#editor a[href*="mp.weixin.qq.com"]::after {
+  content: "";
+}
+#component-outline {
+  position: fixed; box-sizing: border-box; outline: 1.5px solid #0AA05B; outline-offset: 2px;
+  pointer-events: none; z-index: 2147483646; border-radius: 2px;
+}
+#component-actions {
+  position: fixed; display: flex; align-items: center; gap: 4px; padding: 3px 5px 3px 9px;
+  background: #fff; border: 1px solid #B9DCCB; border-radius: 6px;
+  box-shadow: 0 3px 10px rgba(16, 61, 44, .14);
+  font: 12px/1.3 "Microsoft YaHei UI", sans-serif; z-index: 2147483647;
+}
+#component-actions[hidden] { display: none; }
+#component-name { color: #0B7F49; margin-right: 3px; }
+#component-actions button {
+  color: #1B3A2C; background: #EDF6F1; border: 0; border-radius: 4px;
+  padding: 4px 7px; font: inherit; cursor: pointer;
+}
+#component-actions button:hover { background: #DFF0E7; }
+#component-actions button:disabled { color: #93A59C; background: transparent; cursor: default; }
+#component-delete { color: #A3312C !important; }
+#component-delete:hover { background: #FBEAE9 !important; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #D8DEE7; border-radius: 6px; border: 3px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: #C5CDD9; background-clip: content-box; }
+</style>
+</head>
+<body>
+<div id="editor" contenteditable="true" spellcheck="false" data-session=""></div>
+<template id="profile-card-preview">
+<style>
+:host { display: block; margin: 0 !important; padding: 0 !important; border: 0 !important; }
+p { margin: 0; }
+</style>
+<section aria-label="公众号名片" style="box-sizing:border-box;max-width:350px;margin:16px auto;background:#f7f7f7;border-radius:8px;padding:18px 16px 8px;">
+  <div style="display:flex;align-items:center;gap:10px;padding:2px 0 18px;">
+    <img src="avatar.svg" alt="" referrerpolicy="no-referrer" style="width:44px;height:44px;flex:none;object-fit:cover;border-radius:50%;background:#eee;">
+    <div style="min-width:0;flex:1;">
+      <p style="font-size:17px;font-weight:600;line-height:1.45;color:#191919;">示例公众号 <span aria-label="已认证" style="display:inline-grid;place-items:center;width:12px;height:12px;vertical-align:2px;border-radius:50%;background:#1684ff;color:#fff;font-size:9px;line-height:1;">&#10003;</span></p>
+      <p style="font-size:13px;line-height:1.5;color:#737373;">这里放公众号简介</p>
+    </div>
+    <span aria-hidden="true" style="font-size:21px;line-height:1;color:#8f8f8f;">&#8250;</span>
+  </div>
+  <p style="border-top:1px solid #e8e8e8;padding-top:6px;font-size:13px;color:#919191;">公众号</p>
+</section>
+</template>
+<div id="component-outline" hidden></div>
+<div id="component-actions" role="toolbar" aria-label="组件操作" hidden>
+  <span id="component-name"></span>
+  <button type="button" id="component-parent">上一级</button>
+  <button type="button" id="component-delete">删除组件</button>
+</div>
+<script src="ArticleEditor.js"></script>
+<script src="editor-bridge.js"></script>
+</body>
+</html>

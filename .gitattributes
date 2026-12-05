@@ -1,0 +1,14 @@
+# 这个仓库里，换行符和 BOM 是承重的，不是风格：
+#   - 所有 *.cs / *.ps1 必须 UTF-8 with BOM（csc 与 PowerShell 都按 ANSI 读无 BOM 的文件，中文会乱码）
+#   - ui\app.css 必须带 BOM、全 CRLF
+#   - ui\app.js 必须无 BOM、全 CRLF（由 build2.ps1 拼出来，末行 }()); ）
+# 任何自动换行归一化（autocrlf / text）都会把这套东西改坏，而且坏得很安静：
+# 编译过了、界面打开也正常，只是中文变问号或闭包收尾多出两行。
+# 所以整体关掉转换，原样存取。
+* -text
+
+*.png binary
+*.ico binary
+*.zip binary
+*.exe binary
+*.dll binary

@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>公众号内容工作台</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="boot" class="boot">
+  <div class="boot-inner">
+    <div class="boot-logo">稿</div>
+    <div class="boot-title">公众号内容工作台</div>
+    <div class="boot-bar"><i></i></div>
+    <div class="boot-tip" id="bootTip">正在加载工作台…</div>
+  </div>
+</div>
+
+<div id="app" class="app" hidden>
+  <header class="topbar">
+    <nav class="mode-tabs" id="modeTabs" role="tablist" aria-label="切换视图">
+      <button type="button" class="mode-tab" id="tabSource" data-mode="source" role="tab" aria-selected="false">信源</button>
+      <button type="button" class="mode-tab is-on" id="tabWork" data-mode="work" role="tab" aria-selected="true">工作台</button>
+      <button type="button" class="mode-tab" id="tabWx" data-mode="wx" role="tab" aria-selected="false" title="打开微信公众号平台，登录态与「站点」里的公众号后台共用">公众号平台</button>
+      <button type="button" class="mode-tab" id="tabHj" data-mode="collections" role="tab" aria-selected="false" title="按关键词整理已发表的文章，给关键词回复用">合集</button>
+    </nav>
+    <button type="button" class="fav-entry" id="btnImgFolder" title="打开图片目录：封面、贴图、企微二维码都在这三个子文件夹里">
+      <span class="fav-entry-star" aria-hidden="true">▤</span>
+      <span>图片文件夹</span>
+    </button>
+    <button type="button" class="fav-entry" id="btnFavOpen" aria-controls="favPane" aria-expanded="false" title="查看已收藏的文章（在左侧稿件上右键可收藏）">
+      <span class="fav-entry-star" aria-hidden="true">★</span>
+      <span>收藏文章</span>
+      <em class="fav-entry-count" id="favBadge" hidden></em>
+    </button>
+    <button type="button" class="fav-entry" id="btnMaint" title="备份、导出当前稿件、查看数据格式与崩溃日志">
+      <span class="fav-entry-star" aria-hidden="true">◎</span>
+      <span>维护</span>
+    </button>
+    <div class="brand">
+      <img class="logo" src="头图.png" alt="工作台图标">
+      <div class="brand-text">
+        <h1>公众号内容工作台</h1>
+        <p id="crumb">正在读取稿件…</p>
+      </div>
+    </div>
+    <div class="device-switch" id="deviceSwitch" role="group" aria-label="编辑区视图宽度">
+      <button type="button" data-device="phone" class="is-on" title="按窄屏手机参考宽度排版（360 CSS px）">手机端</button>
+      <button type="button" data-device="pc" title="按电脑端微信阅读的宽度排版（677px 正文）">电脑端</button>
+    </div>
+    <div class="top-actions" id="workActions">
+      <span id="saveState" class="save-state"><i></i><span>已保存</span></span>
+      <div class="action-group">
+        <button type="button" class="btn" id="btnLibrary" title="打开排版素材库">素材库</button>
+        <button type="button" class="btn" id="btnPreview">公众号预览</button>
+        <button type="button" class="btn" id="btnCopyRich">复制排版</button>
+        <button type="button" class="btn" id="btnCopyText">复制正文</button>
+      </div>
+      <button type="button" class="btn primary" id="btnSave" title="保存到本地（Ctrl+S）">保存</button>
+    </div>
+  </header>
+
+  <main class="main" id="main">
+    <aside class="rail" id="rail">
+      <section class="rail-block rail-dates">
+        <div class="rail-head">
+          <span>稿件日历</span>
+          <em id="dateCount"></em>
+        </div>
+        <button type="button" class="date-item stash-item" id="stashEntry" title="没定发布日期的稿件放这里，不占日历上的任何一天">
+          <span class="d-date">存稿箱</span><span class="d-week">未定日期</span><span class="d-count" id="stashCount">0</span>
+        </button>
+        <div class="date-list" id="dateList"></div>
+        <div class="rail-foot">
+          <input type="date" id="newDate" class="date-input">
+          <button type="button" class="btn soft sm" id="btnAddDate">新建日期</button>
+        </div>
+      </section>
+      <section class="rail-block rail-drafts">
+        <div class="rail-head">
+          <span id="draftDate">选一个日期</span>
+          <em id="draftCount"></em>
+        </div>
+        <div class="draft-list" id="draftList"></div>
+        <div class="rail-foot two">
+          <button type="button" class="btn soft sm" id="btnAddArticle">＋ 文章</button>
+          <button type="button" class="btn soft sm" id="btnAddCard">＋ 贴图</button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="stage" id="stage">
+      <div class="doc-head" id="docHead">
+        <div class="origin-bar" id="originBar" hidden></div>
+        <div class="title-row" id="titleRow">
+          <input id="titleInput" class="title-input" placeholder="未命名文章" spellcheck="false" autocomplete="off">
+          <div class="cover-row" id="coverRow">
+            <button type="button" class="cover-slot" id="coverSlot" title="公众号草稿必须有封面，点一下选图">
+              <img id="coverThumb" alt="" hidden>
+              <span class="cover-empty" id="coverEmpty">封面</span>
+            </button>
+            <button type="button" class="cover-act" id="btnCoverPick" title="换一张封面">换图</button>
+            <button type="button" class="cover-act" id="btnCoverClear" title="去掉封面">去掉</button>
+            <span class="cover-hint" id="coverHint" hidden></span>
+          </div>
+        </div>
+        <div class="summary-row" id="summaryRow">
+          <span class="field-label">摘要</span>
+          <textarea id="summaryInput" class="summary-input" rows="1" spellcheck="false" placeholder="一句话摘要，写进微信分享卡片，留空则自动抓正文"></textarea>
+          <div class="grade-row" id="gradeRow" role="group" aria-label="转化分级：按能不能引来付费用户分三档">
+            <span class="grade-label">分级</span>
+            <button type="button" class="grade-btn red" data-grade="red" aria-pressed="false" title="红：垂直到一个具体人群，带着明确的购买场景，最可能吸引到付费用户">红</button>
+            <button type="button" class="grade-btn yellow" data-grade="yellow" aria-pressed="false" title="黄：方向泛一些，可能吸引到一部分付费用户">黄</button>
+            <button type="button" class="grade-btn blue" data-grade="blue" aria-pressed="false" title="蓝：办事指南、便民服务，基本不涉及转化">蓝</button>
+            <span class="grade-hint" id="gradeHint">未定级。点一下选，再点一下取消</span>
+          </div>
+        </div>
+        <div class="audience-row" id="audienceRow">
+          <span class="field-label">目标受众</span>
+          <textarea id="audienceInput" class="audience-input" rows="1" placeholder="谁在看，例：老房想换窗的业主（写给自己对一遍）" spellcheck="false"></textarea>
+        </div>
+      </div>
+      <div class="tools" id="tools">
+        <button type="button" class="tool" data-tool="divider">分隔线</button>
+        <button type="button" class="tool" data-tool="header">固定开头图</button>
+        <button type="button" class="tool" data-tool="footer">固定文末</button>
+        <button type="button" class="tool" data-tool="notes" aria-controls="notesPane" aria-expanded="false">内部追溯</button>
+        <button type="button" class="tool" data-tool="widgets">插入组件</button>
+        <button type="button" class="tool" data-tool="publish" aria-controls="pubPane" aria-expanded="false">发布清单</button>
+        <button type="button" class="tool" data-tool="check">检查</button>
+        <button type="button" class="tool" data-tool="draft">存草稿</button>
+        <button type="button" class="tool" data-tool="paste">粘贴富文本</button>
+        <button type="button" class="tool" data-tool="format">文字格式</button>
+        <span class="tool-sep"></span>
+        <button type="button" class="tool" data-tool="undo">撤回</button>
+        <span class="tools-note">Ctrl+B 加粗 · Ctrl+U 下划线 · 直接粘贴图片</span>
+      </div>
+      <div class="canvas" id="canvas">
+        <div class="pen-rail" id="penRail" hidden>
+          <div class="pen-block">
+            <span class="pen-label">封面</span>
+            <div class="pen-slot" id="penCoverHost"></div>
+          </div>
+          <div class="pen-block">
+            <span class="pen-label">转化分级</span>
+            <div class="pen-slot" id="penGradeHost"></div>
+          </div>
+        </div>
+        <div class="card-images" id="cardImages" hidden>
+          <div class="pager" id="pager">
+            <div class="pager-frame" id="pagerFrame"></div>
+            <button type="button" class="pager-nav prev" id="pagerPrev" aria-label="上一张">‹</button>
+            <button type="button" class="pager-nav next" id="pagerNext" aria-label="下一张">›</button>
+            <div class="pager-count" id="pagerCount">0 / 0</div>
+          </div>
+          <div class="pager-dots" id="pagerDots" hidden></div>
+          <div class="pager-tools">
+            <button type="button" class="cover-act" id="btnCardImageAdd">加图</button>
+            <button type="button" class="cover-act" id="btnCardImageDel">删掉这张</button>
+            <span class="card-images-tip" id="cardImagesTip"></span>
+          </div>
+        </div>
+        <iframe id="editorFrame" class="editor-frame" src="editor.html" title="正文编辑区"></iframe>
+        <div class="card-text-col" id="cardTextCol" hidden>
+          <textarea id="cardText" class="card-text" spellcheck="false" placeholder="贴图文案…"></textarea>
+          <div class="card-source-form">
+            <input type="text" class="card-link-input" id="cardLinkInput" spellcheck="false" placeholder="原文链接 https://…">
+            <div class="card-source-row">
+              <input type="text" class="card-link-input" id="cardLinkTitle" spellcheck="false" placeholder="原文标题，显示在「原文」后面">
+              <button type="button" class="cover-act" id="btnCardLink">设为原文</button>
+              <button type="button" class="cover-act" id="btnCardLinkClear" hidden>清除</button>
+            </div>
+          </div>
+          <div class="card-source" id="cardSourceBar" hidden>
+            <span class="card-source-tag">原文</span>
+            <span class="card-source-icon">🔗</span>
+            <span class="card-source-title" id="cardSourceTitle"></span>
+          </div>
+        </div>
+        <div class="empty-state" id="emptyState" hidden>
+          <div class="empty-icon">稿</div>
+          <p>在左侧选择一篇稿件，或新建文章 / 贴图</p>
+        </div>
+      </div>
+    </section>
+
+    <aside class="notes-pane" id="notesPane" aria-labelledby="notesTitle" hidden>
+      <div class="library-head">
+        <h2 id="notesTitle">内部追溯</h2>
+        <button type="button" class="icon-btn" id="btnNotesClose" aria-label="收起内部追溯">×</button>
+      </div>
+      <div class="notes-pane-body">
+        <p class="library-tip" id="notesHelp">官方来源链接放在这里，点链接在右侧看原文；这部分不会随正文复制。</p>
+        <div class="notes-links" id="notesLinks"></div>
+        <div class="notes-prose" id="notesProse" hidden></div>
+        <p class="notes-empty" id="notesEmpty" hidden>还没有来源链接。点右下角「修改/补充」贴上官方原文链接。</p>
+        <textarea id="notesField" aria-labelledby="notesTitle" aria-describedby="notesHelp" spellcheck="false" hidden></textarea>
+      </div>
+      <div class="notes-site" id="notesSite" hidden>
+        <div class="notes-site-bar">
+          <button type="button" class="btn ghost" id="btnNotesBack">← 返回追溯</button>
+          <span class="notes-site-title" id="notesSiteTitle">原文</span>
+          <button type="button" class="btn ghost" id="btnNotesSiteExpand">展开</button>
+          <button type="button" class="icon-btn" id="btnNotesSiteReload" title="重新加载">↻</button>
+        </div>
+        <div class="notes-site-slot" id="notesSiteSlot"></div>
+      </div>
+      <div class="notes-pane-foot" id="notesFootView">
+        <button type="button" class="btn primary" id="btnNotesEdit">修改/补充</button>
+      </div>
+      <div class="notes-pane-foot" id="notesFootEdit" hidden>
+        <button type="button" class="btn ghost" id="btnNotesCancel">取消</button>
+        <button type="button" class="btn primary" id="btnNotesApply">应用</button>
+      </div>
+    </aside>
+
+    <aside class="notes-pane" id="pubPane" aria-labelledby="pubTitle" hidden>
+      <div class="library-head">
+        <h2 id="pubTitle">发布清单</h2>
+        <button type="button" class="icon-btn" id="btnPubClose" aria-label="收起发布清单">×</button>
+      </div>
+      <div class="notes-pane-body">
+        <p class="library-tip" id="pubHelp">复制正文后，按这里的顺序在公众号后台插入这些组件；插完勾上，状态会跟着稿件保存。小程序那几条还可以直接复制路径。</p>
+        <div class="notes-links pub-list" id="pubList"></div>
+        <p class="notes-empty" id="pubEmpty" hidden>这篇没有需要在后台插入的组件。</p>
+      </div>
+      <div class="notes-pane-foot">
+        <button type="button" class="btn ghost" id="btnPubRefresh">刷新</button>
+        <button type="button" class="btn primary" id="btnPubCopy">复制整份清单</button>
+      </div>
+    </aside>
+
+    <aside class="library" id="library" hidden>
+      <div class="library-head">
+        <h2>排版素材库</h2>
+        <button type="button" class="icon-btn" id="btnLibClose" title="收起">×</button>
+      </div>
+      <div class="library-body">
+        <div class="library-capture">
+          <input id="libName" placeholder="新素材名称，留空自动编号" spellcheck="false" autocomplete="off">
+          <button type="button" class="btn soft" id="btnLibCapture">提取剪贴板</button>
+        </div>
+        <p class="library-tip">复制秀米或公众号里的排版，再点「提取剪贴板」收藏。</p>
+        <div class="lib-list" id="libList"></div>
+      </div>
+      <div class="library-foot">
+        <button type="button" class="btn ghost" id="btnLibMerge">合并勾选</button>
+        <span id="libCount" class="muted"></span>
+      </div>
+    </aside>
+
+    <aside class="library fav-pane" id="favPane" hidden>
+      <div class="library-head">
+        <h2>文章收藏</h2>
+        <button type="button" class="icon-btn" id="btnFavClose" title="收起">×</button>
+      </div>
+      <div class="library-body">
+        <p class="library-tip">收藏整篇稿件，用来回看或把整套排版复制出来。只存标题、摘要和排版，不影响稿件本身。</p>
+        <div class="fav-list" id="favList"></div>
+      </div>
+      <div class="library-foot">
+        <span id="favCount" class="muted"></span>
+        <span style="flex:1"></span>
+        <span class="muted">左侧稿件右键收藏</span>
+      </div>
+    </aside>
+
+    <section class="wx-page" id="wxPage" hidden>
+      <div class="wx-tabs">
+        <div class="wx-tab-list" id="wxTabList"></div>
+        <button type="button" class="wx-tab-add" id="btnWxAddTab" title="新建标签页">＋</button>
+        <span class="wx-hint" id="wxHint"></span>
+        <button type="button" class="icon-btn" id="btnWxReload" title="重新加载">↻</button>
+        <button type="button" class="icon-btn" id="btnWxClose" title="关闭公众号平台">×</button>
+      </div>
+      <div class="wx-addr">
+        <input id="wxUrl" type="text" spellcheck="false" autocomplete="off" placeholder="输入网址后回车，例如 https://mp.weixin.qq.com/">
+        <button type="button" class="btn soft sm" id="btnWxGo">前往</button>
+      </div>
+      <div class="wx-body" id="wxBody"></div>
+    </section>
+
+    <section class="hj-page" id="hjPage" hidden>
+      <aside class="hj-nav">
+        <div class="hj-nav-head">
+          <span>合集</span>
+          <button type="button" class="icon-btn" id="btnHjAdd" title="新建合集">＋</button>
+        </div>
+        <div class="hj-list" id="hjList"></div>
+        <div class="hj-nav-foot"><span class="hj-hint" id="hjHint"></span></div>
+      </aside>
+      <div class="hj-main">
+        <div class="hj-head">
+          <input type="text" id="hjName" class="hj-name" spellcheck="false" placeholder="合集名称，例：装修避坑指南">
+          <label class="hj-kw-wrap">
+            <span>关键词</span>
+            <input type="text" id="hjKeyword" class="hj-kw" spellcheck="false" placeholder="避坑">
+          </label>
+          <button type="button" class="btn soft sm" id="btnHjDel">删除合集</button>
+        </div>
+        <input type="text" id="hjIntro" class="hj-intro" spellcheck="false" placeholder="一句话说明，用在回复文案里：回复「避坑」可看这几篇">
+        <div class="hj-sections" id="hjSections"></div>
+        <div class="hj-foot">
+          <button type="button" class="btn soft sm" id="btnHjAddSection">＋ 子栏</button>
+          <button type="button" class="btn soft sm" id="btnHjCopyList">复制素材清单</button>
+          <button type="button" class="btn soft sm" id="btnHjCopyText">复制回复文案</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="source-page" id="sourcePage" hidden>
+      <aside class="src-nav">
+        <div class="src-nav-title">信源</div>
+        <button type="button" class="src-nav-btn is-on" data-view="all">汇总</button>
+        <button type="button" class="src-nav-btn" data-view="topics">已留选题</button>
+        <div class="src-nav-group">常驻台账</div>
+        <div id="srcLedgerNav"></div>
+        <div class="src-nav-group">设置</div>
+        <button type="button" class="src-nav-btn" data-view="columns">栏目管理</button>
+        <button type="button" class="src-nav-btn" data-view="manage">信源管理</button>
+        <button type="button" class="src-nav-btn" data-view="sites">站点</button>
+      </aside>
+      <div class="src-center">
+        <div class="src-head">
+          <h2 class="src-heading" id="srcHeading" hidden></h2>
+          <span class="src-metric" id="mWrite"></span>
+          <span class="src-metric" id="mPending"></span>
+          <span class="src-metric" id="mMaterial"></span>
+          <span class="src-metric" id="mPatrol"></span>
+        </div>
+        <div class="src-filters" id="srcFilters">
+          <select id="srcRange" class="src-select" title="时间范围">
+            <option value="1">今天</option>
+            <option value="7" selected>近 7 天</option>
+            <option value="30">近 30 天</option>
+          </select>
+          <select id="srcQuick" class="src-select" title="筛选">
+            <option value="all">全部</option>
+            <option value="write">只看可写</option>
+            <option value="consume">只看消费活动</option>
+          </select>
+          <select id="srcPublisher" class="src-select src-publisher" title="发布者">
+            <option value="">全部发布者</option>
+          </select>
+          <input type="text" id="srcSearch" class="src-search" spellcheck="false" autocomplete="off">
+          <div class="src-btns">
+            <button type="button" class="src-btn" id="btnSrcRefresh">刷新</button>
+            <button type="button" class="src-btn" id="btnSrcExtra">补录消息</button>
+            <button type="button" class="src-btn" id="btnSrcCheck">体检登录态</button>
+          </div>
+        </div>
+        <div class="src-feed" id="srcFeed"></div>
+      </div>
+      <aside class="src-detail">
+        <div class="src-detail-status" id="dStatus"></div>
+        <div class="src-detail-title" id="dTitle">选一条消息</div>
+        <div class="src-detail-dates" id="dDates"></div>
+        <div class="src-detail-actions" id="dActions" hidden>
+          <button type="button" class="src-btn primary" id="dOpen">打开原文</button>
+          <button type="button" class="src-btn" id="dSite" hidden>在此窗口打开</button>
+          <button type="button" class="src-btn" id="dPick" hidden>留作选题</button>
+          <button type="button" class="src-btn" id="dToDraft" hidden>用它开稿</button>
+          <button type="button" class="src-btn" id="dEvidence" hidden>补充原文</button>
+          <button type="button" class="src-btn" id="dCopyLink">复制链接</button>
+          <button type="button" class="src-btn" id="dCopyText">复制正文</button>
+          <button type="button" class="src-btn" id="dShot">截图存档</button>
+        </div>
+        <pre class="src-detail-text" id="dText">查看发布者、原文和需要补证的地方。</pre>
+      </aside>
+      <aside class="src-site-pane" id="srcSitePane" hidden>
+        <div class="src-site-bar">
+          <span class="src-site-name" id="srcSiteName">站点</span>
+          <span class="src-site-hint" id="srcSiteHint"></span>
+          <div class="src-site-tools">
+            <button type="button" class="src-btn" id="btnSiteReload">重新加载</button>
+            <button type="button" class="src-btn" id="btnSiteDetect">在此检测</button>
+            <button type="button" class="src-btn" id="btnSiteExpand">展开</button>
+            <button type="button" class="src-btn" id="btnSiteClose">关闭</button>
+          </div>
+        </div>
+        <div class="src-site-body" id="srcSiteBody"></div>
+      </aside>
+    </section>  </main>
+
+  <footer class="statusbar">
+    <span id="statusText">就绪</span>
+    <span class="keys">Ctrl＋S 保存 · Ctrl＋F5 刷新 · Ctrl＋Z 撤回</span>
+  </footer>
+</div>
+
+<div id="modalLayer" class="modal-layer" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<div id="menu" class="menu" hidden></div>
+<script src="cmd.js"></script>
+<script src="app.js"></script>
+<script src="uitest.js"></script>
+</body>
+</html>
