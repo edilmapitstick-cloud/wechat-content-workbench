@@ -30,7 +30,7 @@
 
 ## 开始用
 
-1. 到 [Releases](../../releases) 下载 `公众号内容工作台-<版本>-win.zip`，解压到任意目录。
+1. 到 [Releases](../../releases) 下载 `wechat-content-workbench-<版本>-win.zip`，解压到任意目录。
    **别放 `C:\Program Files`**，那里写不了数据。
 2. 双击 `公众号内容工作台.exe`。第一次会问你要不要载入示例。
 3. 要用「存草稿」就去「设置」填 AppID / AppSecret；不填也能用「复制排版」手工粘。

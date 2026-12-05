@@ -60,7 +60,7 @@ foreach ($dll in @('Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.Wi
 
 $outDir = Join-Path $src '发布'
 New-Item -ItemType Directory -Path $outDir -Force | Out-Null
-$zipName = '公众号内容工作台-' + $version + '-win.zip'
+$zipName = 'wechat-content-workbench-' + $version + '-win.zip'
 $zipPath = Join-Path $outDir $zipName
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zipPath -CompressionLevel Optimal
