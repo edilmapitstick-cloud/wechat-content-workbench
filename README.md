@@ -7,6 +7,21 @@
 
 ---
 
+## 界面
+
+真实窗口截图，数据是示例。
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/01-calendar.png" alt="日历与编辑区"><br><sub>左边按发布日期排稿，右边直接写；没定日期的先进存稿箱</sub></td>
+    <td width="50%"><img src="docs/screenshots/02-preview.png" alt="公众号预览"><br><sub>「公众号预览」看读者在手机上看到的样子</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/03-sources.png" alt="信源与常驻台账"><br><sub>栏目管分类，常驻台账存「现在是怎么规定的」，带核对日期和第几版</sub></td>
+    <td width="50%"><img src="docs/screenshots/04-maint.png" alt="维护与体检"><br><sub>备份、导出、格式版本、一次体检十项</sub></td>
+  </tr>
+</table>
+
 ## 它是什么，不是什么
 
 它是**每天交几篇稿的运营台账**：日历上有哪天、哪篇归哪天、这篇写到哪一步、封面和贴图放哪。
