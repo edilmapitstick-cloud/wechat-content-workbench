@@ -5495,6 +5495,15 @@
             + '    <div class="maint-format" id="maintFormat">读取中…</div>'
             + '  </section>'
             + '  <section class="maint-block">'
+            + '    <div class="maint-title">体检</div>'
+            + '    <p class="maint-note">目录能不能写、数据能不能解析、密钥能不能解、多久没备份、最近有没有崩——一次看完，不合格的给结论和下一步。</p>'
+            + '    <div class="maint-row">'
+            + '      <button type="button" class="btn soft sm" id="maintDiagnose">运行体检</button>'
+            + '      <span class="maint-hint" id="maintDiagMsg"></span>'
+            + '    </div>'
+            + '    <div class="maint-list" id="maintDiagList"></div>'
+            + '  </section>'
+            + '  <section class="maint-block">'
             + '    <div class="maint-title">本机目录</div>'
             + '    <div class="maint-row">'
             + '      <button type="button" class="btn soft sm" data-open="data">数据目录</button>'
@@ -5533,6 +5542,17 @@
                             .catch(function (e) { toast(e.message, true); });
                     });
                 });
+                root.querySelector("#maintDiagnose").addEventListener("click", function () {
+                    var btn = root.querySelector("#maintDiagnose");
+                    var box = root.querySelector("#maintDiagList");
+                    btn.disabled = true;
+                    box.textContent = "检查中…";
+                    hostCall("diagnose", {}, 60000).then(function (res) {
+                        renderDiagnosis(root, res);
+                    }).catch(function (e) {
+                        box.textContent = "体检失败：" + e.message;
+                    }).then(function () { btn.disabled = false; });
+                });
                 loadBackupList(root);
                 hostCall("dataFormat").then(function (res) {
                     var box = root.querySelector("#maintFormat");
@@ -5566,6 +5586,41 @@
                 });
             }
         });
+    }
+
+    // 体检结果：先给人看的结论，再逐条明细。错误在前、警告在后，正常的折叠成一行。
+    function renderDiagnosis(root, res) {
+        var box = root.querySelector("#maintDiagList");
+        var msg = root.querySelector("#maintDiagMsg");
+        box.innerHTML = "";
+        var problems = res.problems || [];
+        var bad = problems.filter(function (p) { return p.level === "error"; });
+        if (msg) {
+            msg.textContent = res.ok
+                ? (problems.length ? "可以动手，但有 " + problems.length + " 条要留意" : "一切正常")
+                : (bad.length + " 条会挡住使用");
+            msg.className = "maint-hint" + (res.ok ? "" : " is-warn");
+        }
+        problems.forEach(function (p) {
+            var row = document.createElement("div");
+            row.className = "maint-file" + (p.level === "error" ? " is-warn" : "");
+            var text = document.createElement("span");
+            text.className = "maint-file-name";
+            text.textContent = p.text;
+            var hint = document.createElement("span");
+            hint.className = "maint-file-meta";
+            hint.textContent = (p.code || "") + (p.hint ? " · " + p.hint : "");
+            row.appendChild(text);
+            row.appendChild(hint);
+            box.appendChild(row);
+        });
+        var checks = res.checks || [];
+        var fine = 0;
+        checks.forEach(function (c) { if (c.level === "info") { fine++; } });
+        var line = document.createElement("div");
+        line.className = "maint-hint";
+        line.textContent = "其余 " + fine + " 项正常" + (res.version ? "（程序 " + res.version + "）" : "");
+        box.appendChild(line);
     }
 
     function loadBackupList(root) {

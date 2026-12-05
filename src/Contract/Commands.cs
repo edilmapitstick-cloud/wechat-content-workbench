@@ -106,6 +106,9 @@ namespace Wb
         public const string OpenFolder = "openFolder";
         public const string SeedDemo = "seedDemo";
 
+        // ---------- 体检 ----------
+        public const string Diagnose = "diagnose";
+
         // ---------- 信源 → 稿件（来源归因） ----------
         // 注意：名字不能以 source 开头——那个前缀归信源命令（SourceCmd）走本地桥，宿主这里的表收不到。
         public const string SourceToDraft = "draftFromSource";
@@ -135,7 +138,7 @@ namespace Wb
             CollectionsLoad, CollectionsSave,
             WxConfig, WxSaveConfig, WxCheck, WxDraft, WxDrafts,
             MirrorSave, MirrorClear,
-            DataFormat, BackupCreate, BackupList, ExportDraft, OpenFolder, SeedDemo,
+            DataFormat, BackupCreate, BackupList, ExportDraft, OpenFolder, SeedDemo, Diagnose,
             SourceToDraft, OriginStats,
             SourceBridge, SettingsReload, OpenExternal, CloseCommit, CloseAbort
         };

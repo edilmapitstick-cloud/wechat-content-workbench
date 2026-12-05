@@ -110,6 +110,58 @@ namespace Wb
             return sb.ToString();
         }
 
+        /// <summary>
+        /// 两格缩进的版本，给"要进版本库、要人读"的清单用。
+        /// 顺序完全按插入顺序，不排序：看清单的人按分组读，排序会把分组打散。
+        /// </summary>
+        public static string Pretty(J value)
+        {
+            var sb = new StringBuilder(8192);
+            PrettyValue(sb, value, 0);
+            return sb.ToString();
+        }
+
+        static void PrettyValue(StringBuilder sb, J v, int depth)
+        {
+            if (v == null) { sb.Append("null"); return; }
+            if (v.Kind == JKind.Array && v.Items != null && v.Items.Count > 0)
+            {
+                sb.Append("[\r\n");
+                for (int i = 0; i < v.Items.Count; i++)
+                {
+                    Indent(sb, depth + 1);
+                    PrettyValue(sb, v.Items[i], depth + 1);
+                    if (i < v.Items.Count - 1) sb.Append(',');
+                    sb.Append("\r\n");
+                }
+                Indent(sb, depth);
+                sb.Append(']');
+                return;
+            }
+            if (v.Kind == JKind.Object && v.Props != null && v.Props.Count > 0)
+            {
+                sb.Append("{\r\n");
+                for (int i = 0; i < v.Props.Count; i++)
+                {
+                    Indent(sb, depth + 1);
+                    WriteString(sb, v.Props[i].Key);
+                    sb.Append(": ");
+                    PrettyValue(sb, v.Props[i].Value, depth + 1);
+                    if (i < v.Props.Count - 1) sb.Append(',');
+                    sb.Append("\r\n");
+                }
+                Indent(sb, depth);
+                sb.Append('}');
+                return;
+            }
+            WriteValue(sb, v);
+        }
+
+        static void Indent(StringBuilder sb, int depth)
+        {
+            for (int i = 0; i < depth; i++) sb.Append("  ");
+        }
+
         static void WriteValue(StringBuilder sb, J v)
         {
             if (v == null) { sb.Append("null"); return; }

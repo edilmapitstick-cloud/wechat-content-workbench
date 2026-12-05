@@ -59,6 +59,31 @@ namespace Wb
             return o;
         }
 
+        /// <summary>最近一份备份；没有就返回 null。体检和界面上的"上次备份"共用这一处判断。</summary>
+        public sealed class Snapshot
+        {
+            public string Name;
+            public string Path;
+            public long Size;
+            public int AgeDays;
+        }
+
+        public static Snapshot Latest(string dataRoot)
+        {
+            var dir = DirOf(dataRoot);
+            if (!Directory.Exists(dir)) return null;
+            var infos = new List<FileInfo>(new DirectoryInfo(dir).GetFiles("工作台备份-*.zip"));
+            if (infos.Count == 0) return null;
+            infos.Sort(delegate(FileInfo a, FileInfo b) { return b.LastWriteTime.CompareTo(a.LastWriteTime); });
+            var f = infos[0];
+            var s = new Snapshot();
+            s.Name = f.Name;
+            s.Path = f.FullName;
+            s.Size = f.Length;
+            s.AgeDays = (int)Math.Floor((DateTime.Now - f.LastWriteTime).TotalDays);
+            return s;
+        }
+
         public static J Listing(string dataRoot)
         {
             var dir = DirOf(dataRoot);

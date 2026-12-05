@@ -521,6 +521,46 @@ namespace Wb
                     && ZipHas(zipPath, "数据/稿件.json") && ZipHas(zipPath, "信源/台账.json"), zipPath);
                 Must("备份列表能读回刚打的那一份", Backup.Listing(root).Prop("items").Count >= 1,
                     "items=" + Backup.Listing(root).Prop("items").Count);
+                Must("最近一份备份能被单独查出来（体检用）", Backup.Latest(root) != null && Backup.Latest(root).Size > 0,
+                    Backup.Latest(root) == null ? "null" : Backup.Latest(root).Name);
+
+                // 命令清单：命令表改了而清单没跟上，是这类"文档"最容易出的错。
+                var manifest = CommandCatalog.ToManifest();
+                var cmds = manifest.Prop("commands");
+                var expect = Cmd.All.Length + SourceCmd.All.Length - 1; // sourceBridge 两张表各有一条
+                Must("命令清单覆盖全部命令且不重复", cmds != null && cmds.Count == expect,
+                    "清单 " + (cmds == null ? 0 : cmds.Count) + " / 应有 " + expect);
+                var badRow = "";
+                for (int i = 0; i < cmds.Count && badRow.Length == 0; i++)
+                {
+                    var crow = cmds.Item(i);
+                    if (crow.GetStr("group").Length == 0 || crow.GetStr("summary").Length < 4
+                        || Array.IndexOf(CommandCatalog.ReturnsLegend, crow.GetStr("returns")) < 0)
+                        badRow = crow.GetStr("name");
+                }
+                Must("清单每条都有分组、说明和返回类型", badRow.Length == 0, badRow.Length == 0 ? "" : ("不合格：" + badRow));
+                Must("清单的错误码表与 WbError 一致", manifest.Prop("errors").Count == WbError.Codes.Length,
+                    manifest.Prop("errors").Count + " / " + WbError.Codes.Length);
+                var httpRows = 0;
+                for (int i = 0; i < cmds.Count; i++)
+                {
+                    var h = cmds.Item(i).Prop("http");
+                    if (h != null && h.IsObject) httpRows++;
+                }
+                Must("本地接口开放的条目数与白名单一致", httpRows == SourceCmd.BridgeOpen.Length,
+                    httpRows + " / " + SourceCmd.BridgeOpen.Length);
+
+                var diag = Diagnostics.Run(root, srcRoot, root, "0.0.0-test");
+                var diagCodes = "";
+                var diagProblems = diag.Prop("problems");
+                for (int i = 0; i < diagProblems.Count && diagCodes.Length == 0; i++)
+                {
+                    var prob = diagProblems.Item(i);
+                    if (WbError.Find(prob.GetStr("code")) == null || prob.GetStr("hint").Length == 0) diagCodes = prob.GetStr("check");
+                }
+                Must("体检的每条问题都带登记的码与建议", diagCodes.Length == 0, diagCodes.Length == 0 ? "" : ("不合格：" + diagCodes));
+                Must("体检结论与错误条数一致", diag.GetBool("ok", false) == (diag.GetInt("errors", 0) == 0),
+                    "ok=" + diag.GetBool("ok", false) + " errors=" + diag.GetInt("errors", 0));
             }
             catch (Exception ex)
             {

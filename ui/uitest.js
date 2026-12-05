@@ -13,6 +13,7 @@
         var ensureFrame = T.ensureFrame, setMode = T.setMode, wx = T.wx, withWxRect = T.withWxRect;
         var renderCover = T.renderCover, renderCardImages = T.renderCardImages;
         var applyCardSource = T.applyCardSource, clearCardSource = T.clearCardSource, renderCardSource = T.renderCardSource;
+        var openMaintenance = T.openMaintenance;
 
         if (window.__uitestRunning) { return; }
         window.__uitestRunning = true;
@@ -1050,6 +1051,30 @@
             var text = $("modalLayer") ? $("modalLayer").textContent : "";
             must("发布检查给出封面结论", text.indexOf("封面") >= 0, text.slice(0, 60));
             must("发布检查给出文末结论", text.indexOf("文末") >= 0, text.slice(0, 60));
+            T.closeModal();
+            await sleep(80);
+        });
+
+        await step("体检与维护面板", async function () {
+            // 体检是"接手的人第一句该问的"：现在能不能动手。窗口里跑才能拿到真实 WebView2 版本。
+            var d = await hostCall("diagnose", {}, 60000);
+            must("体检返回结论", typeof d.ok === "boolean", JSON.stringify(d).slice(0, 80));
+            must("体检列出各项检查", (d.checks || []).length >= 8, (d.checks || []).length + " 项");
+            must("体检包含运行时版本", !!(d.checks || []).filter(function (c) { return c.name === "webview.runtime" && c.ok; }).length,
+                JSON.stringify((d.checks || []).filter(function (c) { return c.name === "webview.runtime"; })));
+            var badHint = (d.problems || []).filter(function (p) { return !p.hint || !p.code; });
+            must("每条问题都带码和建议", badHint.length === 0, JSON.stringify(badHint));
+            must("体检结论与错误数一致", d.ok === ((d.errors || 0) === 0), "ok=" + d.ok + " errors=" + d.errors);
+
+            openMaintenance();
+            await waitFor(function () { return !!document.querySelector("#modalLayer #maintDiagnose"); }, 4000);
+            document.querySelector("#modalLayer #maintDiagnose").click();
+            await waitFor(function () {
+                var box = document.querySelector("#modalLayer #maintDiagList");
+                return box && box.textContent.indexOf("检查中") < 0 && box.textContent.length > 0;
+            }, 8000);
+            var panel = document.querySelector("#modalLayer #maintDiagList").textContent;
+            must("维护面板能显示体检结果", panel.indexOf("正常") >= 0, panel.slice(0, 60));
             T.closeModal();
             await sleep(80);
         });

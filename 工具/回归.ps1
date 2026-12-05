@@ -6,7 +6,7 @@
 #                                  接受新基线；必须写理由，每次都会记进 基线变更记录.md
 #
 # 退出码：0 全绿 / 1 编译失败 / 2 自检与基线不一致 / 3 界面验收有失败 / 4 合并与补丁验收有失败
-#         / 5 接受新基线没写理由
+#         / 5 接受新基线没写理由 / 6 命令清单与仓库那份不一致
 #
 # 为什么要这条通道：重构时最怕"改完看着没事"。自检报告是确定性的 JSON，
 # 与基线逐字节比对，任何排版/清洗行为的漂移都会立刻暴露。
@@ -97,6 +97,25 @@ else {
     }
     Write-Host "  与基线一致" -ForegroundColor Green
 }
+
+# ---------- 2.5 命令清单 ----------
+# 清单是给接手的人（和 AI）读的契约，错了不会有人报错、只会被照着做错事。
+# 构建会重新生成它；这里再独立生成一份做逐字节比对，顺带证明"同一版本生成两次结果相同"。
+Write-Host "== 命令清单 ==" -ForegroundColor Cyan
+$manifestPath = Join-Path $root "命令清单.json"
+$manifestTemp = Join-Path $resultDir "命令清单-本次.json"
+if (-not (Test-Path $manifestPath)) { Fail 6 "没有 命令清单.json，先跑 build2.ps1。" }
+if (Test-Path $manifestTemp) { Remove-Item $manifestTemp -Force }
+& $exe --manifest $manifestTemp
+for ($i = 0; $i -lt 100 -and -not (Test-Path $manifestTemp); $i++) { Start-Sleep -Milliseconds 100 }
+if (-not (Test-Path $manifestTemp)) { Fail 6 "命令清单没有生成" }
+$mA = [System.IO.File]::ReadAllText($manifestPath)
+$mB = [System.IO.File]::ReadAllText($manifestTemp)
+if ($mA -ne $mB) { Fail 6 "仓库里的 命令清单.json 与程序生成的不一致（改完命令表要重新构建并提交清单）" }
+$manifest = $mB | ConvertFrom-Json
+$cmds = @($manifest.commands)
+$http = @($cmds | Where-Object { $null -ne $_.http })
+Write-Host ("  " + $cmds.Count + " 条命令 / " + @($manifest.groups).Count + " 组 / 接口 " + $http.Count + " 条 / 错误码 " + @($manifest.errors).Count + " 个")
 
 # ---------- 3. 合并与补丁验收 ----------
 # 全在临时目录里造数据，不碰正式数据；不开窗口，所以程序开着也能跑。

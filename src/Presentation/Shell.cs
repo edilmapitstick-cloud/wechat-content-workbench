@@ -56,6 +56,9 @@ namespace Wb
             var mergeReport = "";
             var reorgDir = "";
             var reorgReport = "";
+            var manifestPath = "";
+            var diagnosePath = "";
+            var diagnoseRequested = false;
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--selftest" && i + 1 < args.Length) selfTestPath = args[i + 1];
@@ -64,6 +67,8 @@ namespace Wb
                 if (args[i] == "--normalize" && i + 2 < args.Length) { normalizeDir = args[i + 1]; normalizeReport = args[i + 2]; }
                 if (args[i] == "--mergecheck" && i + 2 < args.Length) { mergeDir = args[i + 1]; mergeReport = args[i + 2]; }
                 if (args[i] == "--reorgimg" && i + 2 < args.Length) { reorgDir = args[i + 1]; reorgReport = args[i + 2]; }
+                if (args[i] == "--manifest" && i + 1 < args.Length) manifestPath = args[i + 1];
+                if (args[i] == "--diagnose") { diagnoseRequested = true; if (i + 1 < args.Length && !args[i + 1].StartsWith("--")) diagnosePath = args[i + 1]; }
                 if (args[i] == "--apply") apply = true;
                 if (args[i] == "--import") doImport = true;
                 if (args[i] == "--debug") debug = true;
@@ -74,6 +79,25 @@ namespace Wb
             if (mergeDir.Length > 0) { MergeCheck.Run(mergeDir, mergeReport); return; }
             if (reorgDir.Length > 0) { ImageReorg.Run(reorgDir, reorgReport); return; }
             if (selfTestPath.Length > 0) { SelfTest.Run(rootOverride.Length > 0 ? rootOverride : exeDir, selfTestPath); return; }
+            if (manifestPath.Length > 0)
+            {
+                // 命令清单由程序自己生成：构建时覆盖仓库里的那一份，手写的永远追不上命令表。
+                File.WriteAllText(manifestPath, J.Pretty(CommandCatalog.ToManifest()) + "\r\n", FileStore.Utf8);
+                return;
+            }
+            if (diagnoseRequested)
+            {
+                // 不开窗口也能体检：缺 WebView2 运行时这种"根本打不开"的情况，只能在这一步查出来。
+                var diagRoot = rootOverride.Length > 0 ? rootOverride : Path.GetFullPath(Path.Combine(exeDir, "..", "数据"));
+                var diagSource = Path.GetFullPath(Path.Combine(exeDir, "..", "信源"));
+                for (int i = 0; i < args.Length; i++)
+                    if (args[i] == "--source" && i + 1 < args.Length) diagSource = args[i + 1];
+                var report = Diagnostics.Run(diagRoot, diagSource, exeDir, null);
+                if (diagnosePath.Length == 0) diagnosePath = Path.Combine(exeDir, Diagnostics.FileName);
+                File.WriteAllText(diagnosePath, J.Pretty(report) + "\r\n", FileStore.Utf8);
+                Environment.ExitCode = report.GetBool("ok", false) ? 0 : 1;
+                return;
+            }
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);

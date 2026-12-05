@@ -87,7 +87,10 @@
 - **改稿件集合走 Store 的方法，别自己 `Add`/`RemoveAt`**：`AppendDraft` / `AppendStash` / `RemoveDraftAt` / `RemoveStashAt` / `AddDay` / `RemoveDayAt` 都是"改内存 + 立刻落盘"一体，调用方不用再记得 `SaveDrafts`。唯一例外是 `Shell.Save` 里"存稿↔日期"两段事务（按「先多后少」写盘 + 失败回滚），那里故意直接操作，源码有注释。
 - **编码常量只用 `FileStore.Utf8`**，`Store.Utf8` 已删。
 - **落盘只走 `FileStore`**（`src\Storage\FileStore.cs`）：`WriteAtomic` 先写 `.tmp` 再替换、保留 `.bak`。别在业务代码里自己 `File.WriteAllText` + `Replace`，临时文件命名和备份策略必须只有一处。
-- **命令名只在一处写**：`src\Contract\Commands.cs`（界面命令）与 `src\Contract\SourceCommands.cs`（信源/本地接口）。新增命令是「常量 + 加进 `All`」→「到 `CommandRegistry.cs` / `SourceRegistry.cs` 登记处理函数」，两处对不上启动即抛错。构建时会生成 `ui\cmd.js`（`window.WB_CMD`）。
+- **命令名只在一处写**：`src\Contract\Commands.cs`（界面命令）与 `src\Contract\SourceCommands.cs`（信源/本地接口）。新增命令是「常量 + 加进 `All`」→「到 `CommandRegistry.cs` / `SourceRegistry.cs` 登记处理函数」→「到 `CommandCatalog.cs` 写一条（分组/说明/是否写盘/返回/错误码）」，构建会用新程序重新生成 `命令清单.json`。漏一条启动就抛错，清单与仓库那份不一致回归就红。
+- **`命令清单.json` 不许手改**：它是给接手的人（或 AI）的契约，由 `--manifest` 生成、构建时覆盖。要改说明就改 `CommandCatalog.cs`，别直接编辑 json。
+- **错误一律尽量用 `WbError`**：码只有 `input/stale/conflict/network/secret/fs/data/internal` 八个，含义见 `Core\WbError.cs`。新代码别 `throw new Exception` 让调用方匹配中文；确实是新失败类型才加码，并且要同步清单里的说明。
+- **诊断只读**：`Application\Diagnostics.cs` 不许顺手修数据。发现问题给码和建议，修不修是用户的事。
 - **本机配置在 `数据\设置.json`**（开头图、公众号名片、两张二维码），不要再往 `Publish.cs` / `Shell.Images.cs` 里写常量；改完可用命令 `settingsReload` 免重启生效。
 - **新源文件不用再改 `build2.ps1`**：它递归扫描 `src\`，新建分层目录（`Core\`、`Storage\`、`Application\`、`Contract\`）会自动编译进去。
 - 编译：`pwsh -File .\build2.ps1`；exe 被占用时用 `-Out` 编到临时路径再替换，替换前先退出工作台。

@@ -1,0 +1,1700 @@
+{
+  "schema": 1,
+  "app": "公众号内容工作台",
+  "version": "1.2.0",
+  "dataFormat": 2,
+  "manifest": "命令清单.json",
+  "transport": {
+    "ui": "WebView2 postMessage：{id,cmd,params} → {id,ok:true,result} 或 {id,ok:false,error,code}。界面上所有按钮最终都走这条。",
+    "http": "本机接口 http://127.0.0.1:18080-18090，需 Authorization: Bearer <令牌>；令牌在 %LOCALAPPDATA%\\公众号工作台\\本地接口令牌.txt，端口与 pid 在程序目录 服务.json。只开放 commands[].http != null 的这几条，其余一律 404。",
+    "uiOnly": "命令清单里 http 为 null 的命令只给界面用：外部要触发它们，请操作界面，不要照着清单构造参数。"
+  },
+  "legends": {
+    "returns": "state=全量界面快照；obj=业务对象；list=数组；text=一段文本；none=无返回",
+    "surface": "ui=界面命令（Cmd）；source=信源命令（SourceCmd），两者同名时数组里两个都有",
+    "writes": "true 表示可能写盘；这类命令重试前要先看状态，不要盲目重放"
+  },
+  "errors": [
+    {
+      "code": "input",
+      "meaning": "输入不合规：空标题、日期写法不对、图片格式不支持等。",
+      "handling": "按 error 文本改参数再试；不要原样重放。"
+    },
+    {
+      "code": "stale",
+      "meaning": "引用的日期、稿件或线索已经不在了（下标过期）。",
+      "handling": "重新取一次 state 再定位，不要继续用旧下标。"
+    },
+    {
+      "code": "conflict",
+      "meaning": "文件被外部改过，或两边改到了同一处。",
+      "handling": "把冲突细节交给用户在界面上裁；不要自动覆盖，也不要重试写入。"
+    },
+    {
+      "code": "network",
+      "meaning": "微信接口或网络失败（含超时、errcode）。",
+      "handling": "可以重试一次；仍失败就告诉用户检查网络与凭据。"
+    },
+    {
+      "code": "secret",
+      "meaning": "凭据未配置或解不开（换过 Windows 账户/机器）。",
+      "handling": "不要重试。请用户在「设置」里重填 AppSecret。"
+    },
+    {
+      "code": "fs",
+      "meaning": "文件被占用、没有写权限或磁盘满。",
+      "handling": "确认上一步是否已经写入，再让用户关掉占用程序；不要盲目重放写操作。"
+    },
+    {
+      "code": "data",
+      "meaning": "数据文件读不出来或结构不对，或格式版本比程序新。",
+      "handling": "立即停止写入。先备份 数据\\，再让用户决定是修复还是升级程序。"
+    },
+    {
+      "code": "internal",
+      "meaning": "程序内部错误（没能归类）。",
+      "handling": "记下 数据\\日志\\ 里的堆栈，不要反复重试。"
+    }
+  ],
+  "groups": [
+    "启动",
+    "选择",
+    "日期稿件",
+    "配图",
+    "产出",
+    "文末",
+    "贴图",
+    "素材",
+    "收藏",
+    "合集",
+    "公众号",
+    "镜像",
+    "维护",
+    "来源",
+    "窗口",
+    "信源·只读",
+    "信源·线索",
+    "信源·台账",
+    "信源·页签",
+    "信源·公众号页签"
+  ],
+  "commands": [
+    {
+      "name": "boot",
+      "group": "启动",
+      "summary": "等界面就绪后拿第一份完整状态；重复调用无副作用。",
+      "returns": "state",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null
+    },
+    {
+      "name": "state",
+      "group": "启动",
+      "summary": "取全量界面快照（日期、存稿、素材、合集、分类与当前选中）。",
+      "returns": "state",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "data"
+      ]
+    },
+    {
+      "name": "refresh",
+      "group": "启动",
+      "summary": "把界面上正在编辑的内容整包交回宿主并重算状态，不落盘。",
+      "returns": "state",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input"
+      ]
+    },
+    {
+      "name": "reload",
+      "group": "启动",
+      "summary": "从硬盘重读数据并重建界面，用于外部改了 json 之后。",
+      "returns": "state",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "data"
+      ]
+    },
+    {
+      "name": "applyPatches",
+      "group": "启动",
+      "summary": "应用 数据\\待应用补丁.json（采集脚本写的补丁），成功后清空它。",
+      "returns": "state",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "conflict",
+        "data"
+      ]
+    },
+    {
+      "name": "selectDate",
+      "group": "选择",
+      "summary": "选中某个发布日（index 为日期下标）。",
+      "returns": "state",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "stale",
+        "input"
+      ]
+    },
+    {
+      "name": "selectDraft",
+      "group": "选择",
+      "summary": "选中当前日期下的某篇稿件。",
+      "returns": "state",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "stale",
+        "input"
+      ]
+    },
+    {
+      "name": "selectStash",
+      "group": "选择",
+      "summary": "选中存稿箱里的某篇。",
+      "returns": "state",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "stale",
+        "input"
+      ]
+    },
+    {
+      "name": "selectByTitle",
+      "group": "选择",
+      "summary": "按标题找一篇并跳过去，找不到报 stale。",
+      "returns": "state",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "stale"
+      ]
+    },
+    {
+      "name": "addDate",
+      "group": "日期稿件",
+      "summary": "新建一个发布日。",
+      "returns": "state",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "stale"
+      ]
+    },
+    {
+      "name": "deleteDate",
+      "group": "日期稿件",
+      "summary": "删掉当前发布日及其下的稿件。",
+      "returns": "state",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "stale",
+        "fs"
+      ]
+    },
+    {
+      "name": "addDraft",
+      "group": "日期稿件",
+      "summary": "在某个发布日下新建文章或贴图（kind=article|card）。",
+      "returns": "state",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "stale",
+        "fs"
+      ]
+    },
+    {
+      "name": "deleteDraft",
+      "group": "日期稿件",
+      "summary": "删掉当前这篇稿件。",
+      "returns": "state",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "stale",
+        "fs"
+      ]
+    },
+    {
+      "name": "moveDraft",
+      "group": "日期稿件",
+      "summary": "把稿件在日期内或日期之间移动（拖拽用），越界会被拒绝。",
+      "returns": "state",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "stale",
+        "conflict",
+        "fs"
+      ]
+    },
+    {
+      "name": "addStashDraft",
+      "group": "日期稿件",
+      "summary": "往存稿箱里新建一篇。",
+      "returns": "state",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "fs"
+      ]
+    },
+    {
+      "name": "stashToDate",
+      "group": "日期稿件",
+      "summary": "把存稿排到某个发布日（先写目标、再删来源）。",
+      "returns": "state",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "stale",
+        "conflict",
+        "fs"
+      ]
+    },
+    {
+      "name": "draftToStash",
+      "group": "日期稿件",
+      "summary": "把已定档的稿子退回存稿箱。",
+      "returns": "state",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "stale",
+        "conflict",
+        "fs"
+      ]
+    },
+    {
+      "name": "save",
+      "group": "日期稿件",
+      "summary": "把编辑区内容合并进内存并立即落盘，冲突按既定语序裁字段。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "conflict",
+        "stale",
+        "fs",
+        "data"
+      ]
+    },
+    {
+      "name": "notes",
+      "group": "日期稿件",
+      "summary": "取当前稿件的备注文本。",
+      "returns": "text",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "stale"
+      ]
+    },
+    {
+      "name": "saveNotes",
+      "group": "日期稿件",
+      "summary": "保存备注文本。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "stale",
+        "fs"
+      ]
+    },
+    {
+      "name": "imagePick",
+      "group": "配图",
+      "summary": "选一张本机图片放进当前稿件的图片目录。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "fs"
+      ]
+    },
+    {
+      "name": "saveBodyImage",
+      "group": "配图",
+      "summary": "把粘贴或拖入的图片落成文件，返回可插入的地址。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "fs"
+      ]
+    },
+    {
+      "name": "imageFolder",
+      "group": "配图",
+      "summary": "取当前稿件的图片目录并打开它。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "stale",
+        "fs"
+      ]
+    },
+    {
+      "name": "imageUrls",
+      "group": "配图",
+      "summary": "把正文里的相对图片地址换成可用的绝对路径。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input"
+      ]
+    },
+    {
+      "name": "linkTitle",
+      "group": "配图",
+      "summary": "抓一条链接的标题（微信文章）。",
+      "returns": "text",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "network",
+        "input"
+      ]
+    },
+    {
+      "name": "preview",
+      "group": "产出",
+      "summary": "把当前编辑内容排成公众号阅读效果，返回 HTML 片段。",
+      "returns": "text",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input"
+      ]
+    },
+    {
+      "name": "copyText",
+      "group": "产出",
+      "summary": "把正文按纯文本复制到剪贴板。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input"
+      ]
+    },
+    {
+      "name": "copyPlain",
+      "group": "产出",
+      "summary": "复制不带内联样式的普通 HTML。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input"
+      ]
+    },
+    {
+      "name": "copyRich",
+      "group": "产出",
+      "summary": "复制内联样式的富文本，直接粘进公众号后台不跑版。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input"
+      ]
+    },
+    {
+      "name": "pasteRich",
+      "group": "产出",
+      "summary": "把剪贴板里的富文本粘进编辑区。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input"
+      ]
+    },
+    {
+      "name": "headerHtml",
+      "group": "产出",
+      "summary": "取固定开头图的 HTML。",
+      "returns": "text",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null
+    },
+    {
+      "name": "footer",
+      "group": "文末",
+      "summary": "取文末模板渲染后的 HTML。",
+      "returns": "text",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "data"
+      ]
+    },
+    {
+      "name": "footerLoad",
+      "group": "文末",
+      "summary": "重新读 数据\\文末模板.json 并渲染。",
+      "returns": "text",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "data"
+      ]
+    },
+    {
+      "name": "footerPreviewText",
+      "group": "文末",
+      "summary": "按给出的 HTML 预览文末（不落盘）。",
+      "returns": "text",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input"
+      ]
+    },
+    {
+      "name": "footerDefault",
+      "group": "文末",
+      "summary": "把文末预览恢复成默认模板。",
+      "returns": "text",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null
+    },
+    {
+      "name": "footerSave",
+      "group": "文末",
+      "summary": "保存文末模板。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "fs"
+      ]
+    },
+    {
+      "name": "footerReset",
+      "group": "文末",
+      "summary": "把文末模板恢复成出厂内容。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "fs"
+      ]
+    },
+    {
+      "name": "cardPreview",
+      "group": "贴图",
+      "summary": "预览转贴图的版面。",
+      "returns": "text",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input"
+      ]
+    },
+    {
+      "name": "cardCreate",
+      "group": "贴图",
+      "summary": "把当前文章渲染成一张长图并落盘。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "fs"
+      ]
+    },
+    {
+      "name": "libraryState",
+      "group": "素材",
+      "summary": "取排版素材库列表。",
+      "returns": "list",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "data"
+      ]
+    },
+    {
+      "name": "libraryCapture",
+      "group": "素材",
+      "summary": "把当前选中的正文片段抓成素材草稿。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input"
+      ]
+    },
+    {
+      "name": "libraryCaptureSave",
+      "group": "素材",
+      "summary": "把素材草稿存进素材库。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "fs"
+      ]
+    },
+    {
+      "name": "libraryMerge",
+      "group": "素材",
+      "summary": "合并两条素材。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "stale",
+        "fs"
+      ]
+    },
+    {
+      "name": "libraryRename",
+      "group": "素材",
+      "summary": "给素材改名。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "stale",
+        "fs"
+      ]
+    },
+    {
+      "name": "libraryDelete",
+      "group": "素材",
+      "summary": "删掉一条素材。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "stale",
+        "fs"
+      ]
+    },
+    {
+      "name": "libraryPreview",
+      "group": "素材",
+      "summary": "预览一条素材。",
+      "returns": "text",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "stale"
+      ]
+    },
+    {
+      "name": "libraryInsert",
+      "group": "素材",
+      "summary": "把素材插进正文。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "stale"
+      ]
+    },
+    {
+      "name": "favoriteState",
+      "group": "收藏",
+      "summary": "取收藏的文章列表。",
+      "returns": "list",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "data"
+      ]
+    },
+    {
+      "name": "favoriteAdd",
+      "group": "收藏",
+      "summary": "把当前文章加进收藏。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "fs"
+      ]
+    },
+    {
+      "name": "favoritePreview",
+      "group": "收藏",
+      "summary": "预览一条收藏。",
+      "returns": "text",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "stale"
+      ]
+    },
+    {
+      "name": "favoriteCopy",
+      "group": "收藏",
+      "summary": "复制一条收藏的正文。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "stale",
+        "input"
+      ]
+    },
+    {
+      "name": "favoriteDelete",
+      "group": "收藏",
+      "summary": "删掉一条收藏。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "stale",
+        "fs"
+      ]
+    },
+    {
+      "name": "collectionsLoad",
+      "group": "合集",
+      "summary": "取合集列表。",
+      "returns": "list",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "data"
+      ]
+    },
+    {
+      "name": "collectionsSave",
+      "group": "合集",
+      "summary": "保存合集配置。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "fs"
+      ]
+    },
+    {
+      "name": "wxConfig",
+      "group": "公众号",
+      "summary": "取公众号凭据状态：是否加密、是否旧明文、能否解开（不返回密钥）。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "secret",
+        "data"
+      ]
+    },
+    {
+      "name": "wxSaveConfig",
+      "group": "公众号",
+      "summary": "保存 AppID / AppSecret（密钥只以 DPAPI 密文落盘）。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "secret",
+        "fs"
+      ]
+    },
+    {
+      "name": "wxCheck",
+      "group": "公众号",
+      "summary": "调接口校验凭据，返回是否可用。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "network",
+        "input",
+        "secret"
+      ]
+    },
+    {
+      "name": "wxDraft",
+      "group": "公众号",
+      "summary": "把当前文章存进公众号草稿箱（上传图片、传封面、写正文）。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "network",
+        "input",
+        "secret",
+        "data"
+      ]
+    },
+    {
+      "name": "wxDrafts",
+      "group": "公众号",
+      "summary": "列出公众号后台最近的草稿。",
+      "returns": "list",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "network",
+        "secret"
+      ]
+    },
+    {
+      "name": "mirrorSave",
+      "group": "镜像",
+      "summary": "把当前编辑内容写一份镜像，异常退出后可恢复。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "fs"
+      ]
+    },
+    {
+      "name": "mirrorClear",
+      "group": "镜像",
+      "summary": "清掉编辑镜像。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "fs"
+      ]
+    },
+    {
+      "name": "dataFormat",
+      "group": "维护",
+      "summary": "取数据格式世代号（必要时生成/升级并记一条历史）。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "data",
+        "fs"
+      ]
+    },
+    {
+      "name": "backupCreate",
+      "group": "维护",
+      "summary": "把 数据\\ + 信源\\ 打一份 zip 进 备份\\，保留最近 10 份。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "fs"
+      ]
+    },
+    {
+      "name": "backupList",
+      "group": "维护",
+      "summary": "列出已有备份（名字、大小、时间）。",
+      "returns": "list",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "fs"
+      ]
+    },
+    {
+      "name": "exportDraft",
+      "group": "维护",
+      "summary": "把当前稿件导出成 md 到 导出\\。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "fs"
+      ]
+    },
+    {
+      "name": "openFolder",
+      "group": "维护",
+      "summary": "打开一个常用目录（backup/export/log/data/images，白名单）。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "fs"
+      ]
+    },
+    {
+      "name": "seedDemo",
+      "group": "维护",
+      "summary": "往空库里载入示例（已有内容会被拒绝，除非 force=true）。",
+      "returns": "state",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "fs"
+      ]
+    },
+    {
+      "name": "diagnose",
+      "group": "维护",
+      "summary": "体检：目录可写、数据可解析、格式号、凭据、备份、崩溃、WebView2，逐条给码与建议。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null
+    },
+    {
+      "name": "draftFromSource",
+      "group": "来源",
+      "summary": "把一条信源线索开成存稿，并记下栏目、站点、链接。",
+      "returns": "state",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "fs"
+      ]
+    },
+    {
+      "name": "originStats",
+      "group": "来源",
+      "summary": "按栏目统计开稿数（用于选题漏斗），不伪造「已发」。",
+      "returns": "list",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "data"
+      ]
+    },
+    {
+      "name": "sourceBridge",
+      "group": "窗口",
+      "summary": "取本地接口的端口与信源根目录。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "ui",
+        "source"
+      ],
+      "http": {
+        "method": "GET/POST",
+        "params": []
+      }
+    },
+    {
+      "name": "settingsReload",
+      "group": "窗口",
+      "summary": "重读 数据\\设置.json，改配置不必重启。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "data"
+      ]
+    },
+    {
+      "name": "openExternal",
+      "group": "窗口",
+      "summary": "用系统浏览器打开一个 http(s) 链接。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "input"
+      ]
+    },
+    {
+      "name": "closeCommit",
+      "group": "窗口",
+      "summary": "关窗前的保存握手：保存成功后由宿主关闭窗口。",
+      "returns": "none",
+      "writes": true,
+      "surface": [
+        "ui"
+      ],
+      "http": null,
+      "errors": [
+        "conflict",
+        "fs"
+      ]
+    },
+    {
+      "name": "closeAbort",
+      "group": "窗口",
+      "summary": "关窗前的保存失败回执：放弃这次关闭，窗口保持打开。",
+      "returns": "none",
+      "writes": false,
+      "surface": [
+        "ui"
+      ],
+      "http": null
+    },
+    {
+      "name": "sourceToday",
+      "group": "信源·只读",
+      "summary": "取某一天的信源记录（默认今天）。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": {
+        "method": "GET/POST",
+        "params": [
+          {
+            "name": "date",
+            "type": "string",
+            "required": false,
+            "default": "今天(yyyy-MM-dd)"
+          }
+        ]
+      },
+      "errors": [
+        "data",
+        "input"
+      ]
+    },
+    {
+      "name": "sourceRange",
+      "group": "信源·只读",
+      "summary": "取最近 N 天的信源记录并按栏目归类。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": {
+        "method": "GET/POST",
+        "params": [
+          {
+            "name": "days",
+            "type": "number",
+            "required": false,
+            "default": "7"
+          }
+        ]
+      },
+      "errors": [
+        "data",
+        "input"
+      ]
+    },
+    {
+      "name": "sourceSites",
+      "group": "信源·只读",
+      "summary": "取已配置的信源站点。",
+      "returns": "list",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": {
+        "method": "GET/POST",
+        "params": []
+      },
+      "errors": [
+        "data"
+      ]
+    },
+    {
+      "name": "sourceLogs",
+      "group": "信源·只读",
+      "summary": "取采集日志的末尾 N 行。",
+      "returns": "text",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": {
+        "method": "GET/POST",
+        "params": [
+          {
+            "name": "lines",
+            "type": "number",
+            "required": false,
+            "default": "40"
+          }
+        ]
+      },
+      "errors": [
+        "fs"
+      ]
+    },
+    {
+      "name": "sourceFetch",
+      "group": "信源·线索",
+      "summary": "取一个页面的标题与正文摘要（只对白名单里的站点/地址开放）。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": {
+        "method": "POST",
+        "params": [
+          {
+            "name": "url",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "site",
+            "type": "string",
+            "required": false
+          }
+        ]
+      },
+      "errors": [
+        "network",
+        "input"
+      ]
+    },
+    {
+      "name": "sourceStatus",
+      "group": "信源·线索",
+      "summary": "取站点的登录/可达状态（会打开隐藏页面探测）。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": {
+        "method": "POST",
+        "params": [
+          {
+            "name": "url",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "site",
+            "type": "string",
+            "required": false
+          }
+        ]
+      },
+      "errors": [
+        "network",
+        "input"
+      ]
+    },
+    {
+      "name": "sourceShot",
+      "group": "信源·线索",
+      "summary": "给页面截一张图并落盘，返回路径。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "source"
+      ],
+      "http": {
+        "method": "POST",
+        "params": [
+          {
+            "name": "url",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "site",
+            "type": "string",
+            "required": false
+          }
+        ]
+      },
+      "errors": [
+        "network",
+        "input",
+        "fs"
+      ]
+    },
+    {
+      "name": "sourcePick",
+      "group": "信源·线索",
+      "summary": "把一条线索标成选题（keep=false 取消）。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "source"
+      ],
+      "http": {
+        "method": "POST",
+        "params": [
+          {
+            "name": "entry",
+            "type": "object",
+            "required": true
+          },
+          {
+            "name": "keep",
+            "type": "bool",
+            "required": false,
+            "default": "true"
+          }
+        ]
+      },
+      "errors": [
+        "input",
+        "fs"
+      ]
+    },
+    {
+      "name": "sourceEvidence",
+      "group": "信源·线索",
+      "summary": "给一条线索补证据（原文摘录、链接、时间）。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "source"
+      ],
+      "http": {
+        "method": "POST",
+        "params": [
+          {
+            "name": "entry",
+            "type": "object",
+            "required": true
+          }
+        ]
+      },
+      "errors": [
+        "input",
+        "fs"
+      ]
+    },
+    {
+      "name": "sourceAddExtra",
+      "group": "信源·线索",
+      "summary": "手工补录一条线索进当天记录。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "source"
+      ],
+      "http": {
+        "method": "POST",
+        "params": [
+          {
+            "name": "entry",
+            "type": "object",
+            "required": true
+          }
+        ]
+      },
+      "errors": [
+        "input",
+        "fs"
+      ]
+    },
+    {
+      "name": "sourceCheckLogin",
+      "group": "信源·台账",
+      "summary": "检查各站点是否还处于登录态。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "network"
+      ]
+    },
+    {
+      "name": "sourceLedger",
+      "group": "信源·台账",
+      "summary": "取台账（已收录、已写、已发的线索）。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "data"
+      ]
+    },
+    {
+      "name": "sourceLedgerSave",
+      "group": "信源·台账",
+      "summary": "保存台账。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "fs"
+      ]
+    },
+    {
+      "name": "sourceColumns",
+      "group": "信源·台账",
+      "summary": "取栏目配置（名称、分类依据、关键词、站点、域名、路径）。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "data"
+      ]
+    },
+    {
+      "name": "sourceColumnsSave",
+      "group": "信源·台账",
+      "summary": "保存栏目配置；删栏目会先查台账，有条目就拒绝。",
+      "returns": "obj",
+      "writes": true,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "conflict",
+        "fs"
+      ]
+    },
+    {
+      "name": "sourceSiteOpen",
+      "group": "信源·页签",
+      "summary": "打开一个站点页签。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "input"
+      ]
+    },
+    {
+      "name": "sourceSiteRect",
+      "group": "信源·页签",
+      "summary": "设置站点页签在窗口里的位置与大小。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "input"
+      ]
+    },
+    {
+      "name": "sourceSiteReload",
+      "group": "信源·页签",
+      "summary": "刷新当前站点页签。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "stale"
+      ]
+    },
+    {
+      "name": "sourceSiteUrl",
+      "group": "信源·页签",
+      "summary": "取当前站点页签的地址。",
+      "returns": "text",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "stale"
+      ]
+    },
+    {
+      "name": "sourceSiteClose",
+      "group": "信源·页签",
+      "summary": "关掉当前站点页签。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "stale"
+      ]
+    },
+    {
+      "name": "sourceSiteDetect",
+      "group": "信源·页签",
+      "summary": "探测当前站点页签的状态。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "network",
+        "stale"
+      ]
+    },
+    {
+      "name": "sourceWxTabOpen",
+      "group": "信源·公众号页签",
+      "summary": "打开公众号后台页签（复用登录态）。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "input"
+      ]
+    },
+    {
+      "name": "sourceWxTabShow",
+      "group": "信源·公众号页签",
+      "summary": "把某个公众号页签显示出来。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "stale"
+      ]
+    },
+    {
+      "name": "sourceWxTabHideAll",
+      "group": "信源·公众号页签",
+      "summary": "把所有公众号页签收起来。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": null
+    },
+    {
+      "name": "sourceWxTabClose",
+      "group": "信源·公众号页签",
+      "summary": "关掉一个公众号页签。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "stale"
+      ]
+    },
+    {
+      "name": "sourceWxTabGo",
+      "group": "信源·公众号页签",
+      "summary": "让公众号页签跳到某个地址（限公众号域名）。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "input",
+        "network"
+      ]
+    },
+    {
+      "name": "sourceWxTabReload",
+      "group": "信源·公众号页签",
+      "summary": "刷新公众号页签。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "stale"
+      ]
+    },
+    {
+      "name": "sourceWxTabRect",
+      "group": "信源·公众号页签",
+      "summary": "设置公众号页签的位置与大小。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "input"
+      ]
+    },
+    {
+      "name": "sourceWxTabInfo",
+      "group": "信源·公众号页签",
+      "summary": "取公众号页签的编号、地址与标题。",
+      "returns": "obj",
+      "writes": false,
+      "surface": [
+        "source"
+      ],
+      "http": null,
+      "errors": [
+        "stale"
+      ]
+    }
+  ]
+}

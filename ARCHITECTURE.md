@@ -71,14 +71,14 @@ src/
                    DraftMoves（新建、定日期、存稿↔日期事务、拖拽换位的下标与回滚）
   Infrastructure/  Browser（WebView2 宿主）、WxApi（公众号接口）、Clipboard
   Presentation/    Shell 及其 14 个 partial（窗口、消息投递、各功能页）
-  Tools/           SelfTest（自检）、MergeCheck（合并与补丁验收，44 步）、ImageReorg（旧图整理）
+  Tools/           SelfTest（自检）、MergeCheck（合并与补丁验收，58 步）、ImageReorg（旧图整理）
 
 ui/
   app/             10 个分片：00-head / 01-core / 02-editor / 03-library / 04-wx /
                    05-dialogs / 06-source / 07-insert / 08-publish / 09-boot
   app.js           由上面 10 片拼成的产物（唯一被 index.html 加载的界面脚本）
   cmd.js           由 Commands.cs 生成的命令清单
-  uitest.js        界面验收套件（18 组）
+  uitest.js        界面验收套件（23 组）
 ```
 
 **命名空间不拆，统一是 `Wb`（结论，不是待办）。** 一条 `csc` 调用把 41 个文件编成一个程序集，
@@ -97,6 +97,9 @@ ui/
 | 信源怎么分类：栏目叫什么、收什么、怎么判一条属于哪栏 | `Storage\ColumnBook.cs` + `信源\栏目.json` | 把栏目名写进 HTML/常量、在采集脚本里硬塞 `column`、在前端重算一遍打分 |
 | 备份、导出、数据格式世代号 | `Application\Backup.cs` / `Storage\DataFormat.cs` | 在界面里直接打 zip、把版本号塞进 `稿件.json` 顶层 |
 | 崩溃与密钥保护 | `Infrastructure\CrashLog.cs` / `Storage\SecretBox.cs` | 在每个 `catch` 里各自弹窗；把 AppSecret 明文写进配置 |
+| 一条命令"叫什么、干什么、会不会写、可能怎么失败" | `Contract\CommandCatalog.cs` → `命令清单.json` | 手写一份文档、或从界面反推；改了命令表不更新清单 |
+| "这台机器现在能不能动手" | `Application\Diagnostics.cs`（`diagnose` / `--diagnose`） | 在每个面板里各显示一小块状态，或让人挨个点一遍才敢动 |
+| 失败怎么分类、要不要重试 | `Core\WbError.cs` 的八类码 | 各处 `throw new Exception("…")` 让调用方匹配中文 |
 | 一条业务动作：编辑落库、换位置、定日期、存稿往返 | `Application\`（`DraftEditing` / `DraftMoves`） | 在命令处理函数里直接改集合再 `Save*` |
 | 收消息、读 payload、组装状态包、发提示文案 | `Presentation\` | 在 Presentation 里判"这字段合不合法" |
 | 一次性工具（自检、合并验收、迁移报告） | `Tools\` | 塞进 `Program` 的 `Main` |
@@ -109,6 +112,9 @@ ui/
 - **单 exe、零 NuGet 运行时依赖**：不引 DI 容器、不引 JSON 库。分层靠目录和命名空间，不靠框架。
 - **数据格式向后兼容**：`稿件.json` / `存稿.json` 的结构不能变，老数据要能直接打开。
 - **`build2.ps1` 仍是唯一构建入口**，不引入 csproj / MSBuild。
+- **`命令清单.json` 只由程序生成**（`--manifest`，构建时覆盖）：不许手改，也不许另写一份"能力说明"跟它并存。改了命令表就重新构建，回归会逐字节比对仓库里那份。
+- **错误码只加不改语义**：`WbError.Codes` 里已有的八个码，含义与处置写死在清单里；新增失败类型先想清楚"调用方该重试还是停手"，再决定加码，不要换个中文让调用方去猜。
+- **体检只读**：`Diagnostics` 除了在数据目录建一个临时文件试写权限，不许改任何数据、不许顺手修复。体检发现问题只报告，修不修由用户决定。
 
 ---
 
@@ -132,8 +138,9 @@ P1–P3 是"看起来有架构"的实质：命令有契约、状态有类型、�
 
 ## 7. 验收标准（可判定，不靠感觉）
 
-- `工具\回归.ps1` 退出码 0，四段全过：编译 / 自检与基线逐字节一致 / 合并与补丁验收（44 步）/ 界面验收（19 组，含"渲染安全"，无新增失败）。
-- 界面命令的 `switch` 已清零；命令名只在 `Contract\` 里出现，两处对不上启动即抛错。
+- `工具\回归.ps1` 退出码 0，五段全过：编译 / 自检与基线逐字节一致 / 命令清单与仓库那份逐字节一致 / 合并与补丁验收（58 步）/ 界面验收（23 组，含"渲染安全"，无新增失败）。
+- 界面命令的 `switch` 已清零；命令名只在 `Contract\` 里出现，两处对不上启动即抛错；`命令清单.json` 覆盖全部命令，漏一条启动即抛错。
+- 失败有稳定的码：`WbError.Codes` 八类，界面与本地接口都回 `code`；清单里逐条引用，引用未登记的码构建期就抛错。
 - `src\Core\` 不出现 `File.` / `Directory.` / `System.Windows.Forms`（当前 0 处；写文件的 `ChangeLog`、`FooterTemplate` 已归到 `Storage\`）。
 - 规则可测：合并、补丁 rev 校验、单轨拆分、导入合并都能不建数据目录直接断言（`DraftRepository`）；待导入交接协议（日期认不认、进存稿箱还是某一天）在 `Storage\PendingImport.cs`，同样纯逻辑。
 - 结构损坏的数据文件一律「读得进、但不许写」：`存稿.json` / `排版素材.json` / `文章收藏.json` 顶层不是数组时，内存按空处理并记 `LastError`，保存时直接拒绝，绝不用空数组覆盖原文件（有 3 条验收盯着）。

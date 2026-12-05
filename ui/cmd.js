@@ -69,6 +69,7 @@
         ExportDraft: "exportDraft",
         OpenFolder: "openFolder",
         SeedDemo: "seedDemo",
+        Diagnose: "diagnose",
         SourceToDraft: "draftFromSource",
         OriginStats: "originStats",
         SourceBridge: "sourceBridge",

@@ -111,6 +111,7 @@ namespace Wb
             Register(Cmd.ExportDraft, delegate(J p) { return ExportDraft(p); });
             Register(Cmd.OpenFolder, delegate(J p) { return OpenFolder(p); });
             Register(Cmd.SeedDemo, delegate(J p) { return SeedDemo(p); });
+            Register(Cmd.Diagnose, delegate(J p) { return RunDiagnostics(); });
             // 信源 → 稿件
             Register(Cmd.SourceToDraft, delegate(J p) { return SourceToDraft(p); });
             Register(Cmd.OriginStats, delegate(J p) { return OriginStats(); });

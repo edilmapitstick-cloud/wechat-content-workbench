@@ -26,7 +26,7 @@ namespace Wb
         {
             "",
             "初始格式：扁平数据、栏目写死在代码里、AppSecret 明文。",
-            "稿件可带 origin（来源归因）；栏目来自 信源\\栏目.json；预计数据格式到此为止。"
+            "稿件可带 origin（来源归因）；栏目来自 信源\\栏目.json；AppSecret 只存 DPAPI 密文。"
         };
 
         public static string PathOf(string root) { return Path.Combine(root, FileName); }

@@ -2638,3 +2638,5 @@ body { font-variant-numeric: tabular-nums; }
 .funnel-row span:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 .funnel-empty, .funnel-foot { margin: 0; font-size: 12px; line-height: 20px; color: var(--muted); }
 .funnel-foot { margin-top: 8px; }
+.maint-file.is-warn .maint-file-name { color: var(--danger-ink); }
+.maint-hint.is-warn { color: var(--danger-ink); }

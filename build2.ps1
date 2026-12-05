@@ -180,3 +180,12 @@ $cscArgs = @(
 & $csc @cscArgs
 if ($LASTEXITCODE -ne 0) { throw "编译失败（exit $LASTEXITCODE）" }
 Write-Host ("编译完成: " + $outPath)
+
+# 命令清单：由刚编出来的程序自己生成，写到源码根。
+# 为什么不是手写：命令表一改，手写文档必然滞后；让程序生成，清单和命令表永远同一秒的版本。
+# 为什么不是写进安装目录：它要进版本库、给接手的人读，属于源码而不是运行产物。
+$manifestPath = Join-Path $v2 "命令清单.json"
+$proc = Start-Process -FilePath $outPath -ArgumentList @("--manifest", $manifestPath) -Wait -PassThru
+if ($proc.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $manifestPath)) { throw "生成 命令清单.json 失败（exit $($proc.ExitCode)）。" }
+$manifest = [System.IO.File]::ReadAllText($manifestPath, (New-Object System.Text.UTF8Encoding($true))) | ConvertFrom-Json
+Write-Host ("命令清单: " + $manifest.commands.Count + " 条命令 / " + $manifest.groups.Count + " 组 / 接口开放 " + (@($manifest.commands | Where-Object { $null -ne $_.http }).Count) + " 条")

@@ -33,8 +33,8 @@ $exe = Join-Path $src '公众号内容工作台.exe'
 if (-not (Test-Path -LiteralPath $exe)) { throw "没有编译产物，先跑 build2.ps1。" }
 Copy-Item -LiteralPath $exe -Destination $stage -Force
 Copy-Item -LiteralPath (Join-Path $src '工作台图标.ico') -Destination $stage -Force
-# 使用说明给用户（含"怎么让 AI 接手"的开场白）；agent.md 给接手的 AI；CHANGELOG 给版本对照
-foreach ($doc in @('使用说明.md', 'agent.md', 'CHANGELOG.md')) {
+# 使用说明给用户（含"怎么让 AI 接手"的开场白）；agent.md 与 命令清单.json 给接手的 AI；CHANGELOG 给版本对照
+foreach ($doc in @('使用说明.md', 'agent.md', '命令清单.json', 'CHANGELOG.md')) {
     $p = Join-Path $src $doc
     if (-not (Test-Path -LiteralPath $p)) { throw ("缺少 " + $doc + "，发布包需要它。") }
     Copy-Item -LiteralPath $p -Destination $stage -Force

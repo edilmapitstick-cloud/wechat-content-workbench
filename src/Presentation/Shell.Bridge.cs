@@ -170,13 +170,13 @@ namespace Wb
             if (ctx.Request.Headers["Origin"] != null ||
                 !string.Equals(ctx.Request.Headers["Authorization"], "Bearer " + bridgeToken, StringComparison.Ordinal))
             {
-                WriteJson(ctx, ErrorReply("本地接口需要授权。"), 401);
+                WriteJson(ctx, ErrorReply("本地接口需要授权。", "secret"), 401);
                 return;
             }
             var method = ctx.Request.HttpMethod;
             if (method != "GET" && method != "POST")
             {
-                WriteJson(ctx, ErrorReply("不支持此请求方法。"), 405);
+                WriteJson(ctx, ErrorReply("不支持此请求方法。", "input"), 405);
                 return;
             }
             string body = "";
@@ -193,7 +193,7 @@ namespace Wb
             }
             catch (Exception ex)
             {
-                WriteJson(ctx, ErrorReply(ex.Message));
+                WriteJson(ctx, ErrorReply(ex.Message, WbError.Classify(ex)));
                 return;
             }
 
@@ -203,12 +203,12 @@ namespace Wb
             // 不再在分发表之外另写一份 switch 白名单（两份容易各改各的）。
             if (Array.IndexOf(SourceCmd.BridgeOpen, action) < 0)
             {
-                WriteJson(ctx, ErrorReply("本地接口没有开放此指令。"), 404);
+                WriteJson(ctx, ErrorReply("本地接口没有开放此指令。", "input"), 404);
                 return;
             }
             if (Array.IndexOf(SourceCmd.BridgePostOnly, action) >= 0 && method != "POST")
             {
-                WriteJson(ctx, ErrorReply("此指令需要 POST。"), 405);
+                WriteJson(ctx, ErrorReply("此指令需要 POST。", "input"), 405);
                 return;
             }
             if (action == "sourceFetch" || action == "sourceStatus" || action == "sourceShot")
@@ -223,7 +223,7 @@ namespace Wb
                     string.Equals(address.Host, "mp.weixin.qq.com", StringComparison.OrdinalIgnoreCase) &&
                     !address.AbsolutePath.StartsWith("/s", StringComparison.Ordinal)))
                 {
-                    WriteJson(ctx, ErrorReply("此站点或地址未向本地接口开放。"), 403);
+                    WriteJson(ctx, ErrorReply("此站点或地址未向本地接口开放。", "input"), 403);
                     return;
                 }
             }
@@ -234,7 +234,7 @@ namespace Wb
             }
             catch (Exception ex)
             {
-                WriteJson(ctx, ErrorReply(ex.Message));
+                WriteJson(ctx, ErrorReply(ex.Message, WbError.Classify(ex)));
             }
         }
 
@@ -260,7 +260,15 @@ namespace Wb
 
         static J ErrorReply(string message)
         {
-            return J.Obj().Set("ok", J.Flag(false)).Set("error", J.S(message));
+            return ErrorReply(message, "");
+        }
+
+        /// <summary>本地接口的失败也带稳定错误码：调用方按码决定重试还是停手，不要去匹配中文。</summary>
+        static J ErrorReply(string message, string code)
+        {
+            var o = J.Obj().Set("ok", J.Flag(false)).Set("error", J.S(message));
+            if (code.Length > 0) o.Set("code", J.S(code));
+            return o;
         }
 
         static void WriteJson(HttpListenerContext ctx, J payload, int status = 200)

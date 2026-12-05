@@ -9,6 +9,19 @@ namespace Wb
     // 都是"不常点、但出事时必须有"的入口，放一起，免得散进各个面板文件里。
     public partial class ShellForm
     {
+        // ---------- 体检 ----------
+        /// <summary>窗口里跑体检：能拿到真实的 WebView2 版本，比命令行多这一条信息。</summary>
+        J RunDiagnostics()
+        {
+            var runtime = (string)null;
+            try
+            {
+                if (view != null && view.CoreWebView2 != null) runtime = view.CoreWebView2.Environment.BrowserVersionString;
+            }
+            catch { }
+            return Diagnostics.Run(root, sourceRoot, exeDir, runtime);
+        }
+
         // ---------- 数据格式 ----------
         J DataFormatInfo() { return DataFormat.Ensure(root); }
 
